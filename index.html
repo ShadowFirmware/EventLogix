@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10233f">
+    <meta name="description" content="EventLogix: operación de eventos incluso cuando no hay conexión.">
+    <title>EventLogix | Operación de eventos</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icons/icon-192.png" type="image/png">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="EventLogix, inicio">
+        <img src="./icons/icon-192.png" alt="" width="40" height="40">
+        <span>Event<span class="brand-accent">Logix</span></span>
+      </a>
+      <div class="topbar-actions">
+        <button id="install-button" class="button button-light" type="button" hidden>Instalar aplicación</button>
+      </div>
+    </header>
+
+    <main class="page">
+      <section class="hero">
+        <p class="eyebrow">CENTRO DE OPERACIONES</p>
+        <h1>Tu evento, siempre en marcha.</h1>
+        <p class="hero-copy">La interfaz básica sigue disponible aunque la conexión del recinto falle.</p>
+      </section>
+
+      <section class="summary-grid" aria-label="Estado de la aplicación">
+        <article class="summary-card">
+          <span class="card-icon" aria-hidden="true">01</span>
+          <div>
+            <h2>App Shell</h2>
+            <p>Interfaz lista para operar sin conexión.</p>
+          </div>
+          <span id="shell-status" class="card-state">Preparando</span>
+        </article>
+        <article class="summary-card">
+          <span class="card-icon card-icon-blue" aria-hidden="true">02</span>
+          <div>
+            <h2>Datos del evento</h2>
+            <p>Agenda, asistentes, salas y proveedores.</p>
+          </div>
+          <span class="card-state">Caché con TTL</span>
+        </article>
+        <article class="summary-card">
+          <span class="card-icon card-icon-orange" aria-hidden="true">03</span>
+          <div>
+            <h2>Reportes</h2>
+            <p>Últimas consultas disponibles sin red.</p>
+          </div>
+          <span class="card-state">FIFO · 30 elementos</span>
+        </article>
+      </section>
+
+      <section class="install-card" aria-labelledby="install-title">
+        <div class="install-mark" aria-hidden="true">↗</div>
+        <div class="install-content">
+          <p class="eyebrow">ACCESO RÁPIDO</p>
+          <h2 id="install-title">Lleva EventLogix contigo</h2>
+          <p id="install-help">Instala la aplicación para abrirla desde tu pantalla de inicio.</p>
+          <div id="ios-instructions" class="ios-instructions" hidden>
+            <strong>Instalación en iPhone o iPad</strong>
+            <ol>
+              <li>Abre esta página en Safari.</li>
+              <li>Toca <strong>Compartir</strong>.</li>
+              <li>Elige <strong>Agregar a pantalla de inicio</strong>.</li>
+            </ol>
+          </div>
+        </div>
+        <span class="install-badge">PWA</span>
+      </section>
+
+      <p id="app-message" class="app-message" role="status" aria-live="polite"></p>
+      <footer class="footer">EventLogix <span aria-hidden="true">·</span> Arquitectura base offline-first</footer>
+    </main>
+  </body>
+</html>
