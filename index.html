@@ -9,6 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icons/icon-192.png" type="image/png">
     <link rel="stylesheet" href="./styles.css">
+    <script src="./db-helper.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
@@ -53,6 +54,14 @@
             <p>Últimas consultas disponibles sin red.</p>
           </div>
           <span class="card-state">FIFO · 30 elementos</span>
+        </article>
+        <article class="summary-card">
+          <span class="card-icon card-icon-violet" aria-hidden="true">04</span>
+          <div>
+            <h2>Persistencia local</h2>
+            <p>Padrón, proveedores y Outbox en IndexedDB.</p>
+          </div>
+          <span id="db-status" class="card-state">Abriendo</span>
         </article>
       </section>
 

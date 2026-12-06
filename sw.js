@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_VERSION = "eventlogix-v2";
+const CACHE_VERSION = "eventlogix-v3";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 const REPORTS_CACHE = `${CACHE_VERSION}-reports`;
@@ -9,6 +9,7 @@ const CACHE_TIMESTAMP_HEADER = "X-EventLogix-Cached-At";
 const APP_SHELL = [
   "./index.html",
   "./styles.css",
+  "./db-helper.js",
   "./app.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",

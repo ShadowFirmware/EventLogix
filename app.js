@@ -5,10 +5,12 @@ const installButton = document.querySelector("#install-button");
 const iosInstructions = document.querySelector("#ios-instructions");
 const installHelp = document.querySelector("#install-help");
 const appMessage = document.querySelector("#app-message");
-const SHELL_CACHE_NAME = "eventlogix-v2-shell";
+const SHELL_CACHE_NAME = "eventlogix-v3-shell";
+const dbStatus = document.querySelector("#db-status");
 const REQUIRED_SHELL_FILES = [
   "./index.html",
   "./styles.css",
+  "./db-helper.js",
   "./app.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
@@ -58,6 +60,26 @@ installButton.addEventListener("click", () => {
 });
 
 showPlatformInstallHelp();
+
+function showDatabaseStatus() {
+  if (!window.EventLogixDB) {
+    dbStatus.textContent = "No disponible";
+    return;
+  }
+
+  window.EventLogixDB.openDB()
+    .then(() => window.EventLogixDB.resumenOutbox())
+    .then((resumen) => {
+      const pendientes = resumen.reduce((total, store) => total + store.pendiente, 0);
+      dbStatus.textContent = pendientes === 1 ? "1 registro pendiente" : `${pendientes} registros pendientes`;
+    })
+    .catch((error) => {
+      dbStatus.textContent = "No disponible";
+      appMessage.textContent = `No se pudo abrir la base de datos local: ${error.message}`;
+    });
+}
+
+showDatabaseStatus();
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
