@@ -17,10 +17,14 @@
     <script src="./geo-helper.js" defer></script>
     <script src="./app.js" defer></script>
     <script src="./panel-hardware.js" defer></script>
+    <script src="./reglas-negocio.js" defer></script>
+    <script src="./credencial.js" defer></script>
+    <script src="./flujos.js" defer></script>
+    <script src="./tablero.js" defer></script>
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="./" aria-label="EventLogix, inicio">
+      <a class="brand" href="./index.html" aria-label="EventLogix, inicio">
         <img src="./icons/icon-192.png" alt="" width="40" height="40">
         <span>Event<span class="brand-accent">Logix</span></span>
       </a>
@@ -33,7 +37,7 @@
       <section class="hero">
         <p class="eyebrow">CENTRO DE OPERACIONES</p>
         <h1>Tu evento, siempre en marcha.</h1>
-        <p class="hero-copy">La interfaz básica sigue disponible aunque la conexión del recinto falle.</p>
+        <p class="hero-copy">Acreditación, control de acceso, recepción de proveedores y encuesta de salida, aunque la red del recinto falle.</p>
       </section>
 
       <section class="summary-grid" aria-label="Estado de la aplicación">
@@ -49,9 +53,9 @@
           <span class="card-icon card-icon-blue" aria-hidden="true">02</span>
           <div>
             <h2>Datos del evento</h2>
-            <p>Agenda, asistentes, salas y proveedores.</p>
+            <p>Agenda, salas, padrón y proveedores.</p>
           </div>
-          <span class="card-state">Caché con TTL</span>
+          <span id="datos-status" class="card-state">Cargando</span>
         </article>
         <article class="summary-card">
           <span class="card-icon card-icon-orange" aria-hidden="true">03</span>
@@ -71,43 +75,156 @@
         </article>
       </section>
 
+      <section class="ops" aria-labelledby="ops-title">
+        <p class="eyebrow">OPERACIÓN DEL EVENTO</p>
+        <h2 id="ops-title">Puerta, muelle y cierre</h2>
+        <p id="evento-info" class="ops-evento">Cargando datos del evento…</p>
+
+        <div class="tabs" role="tablist" aria-label="Módulos de operación">
+          <button id="tab-acceso" class="tab" type="button" role="tab" aria-selected="true" aria-controls="vista-acceso" data-vista="acceso">Acceso</button>
+          <button id="tab-proveedores" class="tab" type="button" role="tab" aria-selected="false" aria-controls="vista-proveedores" data-vista="proveedores" tabindex="-1">Proveedores</button>
+          <button id="tab-encuesta" class="tab" type="button" role="tab" aria-selected="false" aria-controls="vista-encuesta" data-vista="encuesta" tabindex="-1">Encuesta</button>
+          <button id="tab-tablero" class="tab" type="button" role="tab" aria-selected="false" aria-controls="vista-tablero" data-vista="tablero" tabindex="-1">Tablero</button>
+        </div>
+
+        <div id="vista-acceso" class="vista" role="tabpanel" aria-labelledby="tab-acceso">
+          <div class="vista-grid">
+            <div>
+              <form id="form-checkin" class="panel-form" novalidate>
+                <h3>Validar boleto en puerta</h3>
+                <label class="field">
+                  <span>Folio del boleto</span>
+                  <input id="checkin-folio" name="folio" list="lista-folios" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="EVT-0001" required>
+                </label>
+                <datalist id="lista-folios"></datalist>
+                <label class="field">
+                  <span>Sala o taller</span>
+                  <select id="checkin-sala" class="select-sala" name="sala" required></select>
+                </label>
+                <div class="form-actions">
+                  <button class="button button-dark" type="submit">Validar ingreso</button>
+                  <button id="abrir-alta" class="button button-ghost" type="button">Alta en sitio</button>
+                </div>
+              </form>
+
+              <form id="form-alta" class="panel-form" novalidate hidden>
+                <h3>Alta en sitio</h3>
+                <label class="field">
+                  <span>Nombre completo</span>
+                  <input id="alta-nombre" name="nombreCompleto" autocomplete="off" required>
+                </label>
+                <label class="field">
+                  <span>Correo</span>
+                  <input id="alta-correo" name="correo" type="email" autocomplete="off" required>
+                </label>
+                <label class="field">
+                  <span>Tipo de pase</span>
+                  <select id="alta-tipo" name="tipoPase" required>
+                    <option value="general">General</option>
+                    <option value="vip">VIP</option>
+                    <option value="ponente">Ponente</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Sala o taller</span>
+                  <select id="alta-sala" class="select-sala" name="sala" required></select>
+                </label>
+                <p class="field-help">Se tomará el retrato con la cámara frontal, previo consentimiento del asistente.</p>
+                <div class="form-actions">
+                  <button class="button button-dark" type="submit">Tomar retrato y emitir credencial</button>
+                  <button id="cancelar-alta" class="button button-ghost" type="button">Cancelar</button>
+                </div>
+              </form>
+            </div>
+            <div id="checkin-resultado" class="resultado" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div id="vista-proveedores" class="vista" role="tabpanel" aria-labelledby="tab-proveedores" hidden>
+          <div class="vista-grid">
+            <form id="form-recepcion" class="panel-form" novalidate>
+              <h3>Recepción en muelle de carga</h3>
+              <label class="field">
+                <span>Proveedor</span>
+                <select id="recepcion-proveedor" name="proveedor" required></select>
+              </label>
+              <p id="recepcion-pacto" class="field-help"></p>
+              <label class="field">
+                <span>Puerta o muelle de descarga</span>
+                <select id="recepcion-puerta" name="puerta" required></select>
+              </label>
+              <label class="field">
+                <span>Cantidad recibida</span>
+                <input id="recepcion-cantidad" name="cantidadRecibida" type="number" inputmode="numeric" min="0" step="1" required>
+              </label>
+              <fieldset class="field">
+                <legend>Condición de la entrega</legend>
+                <div class="opciones">
+                  <label><input type="radio" name="condicionEntrega" value="completa" checked> Completa</label>
+                  <label><input type="radio" name="condicionEntrega" value="incompleta"> Incompleta</label>
+                  <label><input type="radio" name="condicionEntrega" value="danada"> Dañada</label>
+                </div>
+              </fieldset>
+              <label id="recepcion-anden-campo" class="field" hidden>
+                <span>Andén o puerta física (Plan B)</span>
+                <input id="recepcion-anden" name="andenManual" autocomplete="off">
+              </label>
+              <p id="recepcion-zona" class="field-help"></p>
+              <p id="recepcion-aviso" class="field-help field-help-warn" hidden>Entrega con incidencias: se exigirá al menos 1 fotografía de evidencia con la cámara trasera.</p>
+              <div class="form-actions">
+                <button class="button button-dark" type="submit">Firmar recepción</button>
+              </div>
+            </form>
+            <div id="recepcion-resultado" class="resultado" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div id="vista-encuesta" class="vista" role="tabpanel" aria-labelledby="tab-encuesta" hidden>
+          <form id="form-encuesta" class="kiosco" novalidate>
+            <h3>¿Cómo calificas el evento?</h3>
+            <div class="estrellas" role="radiogroup" aria-label="Calificación de 1 a 5 estrellas">
+              <label><input type="radio" name="calificacionEstrellas" value="1"><span aria-hidden="true">★</span><span class="sr-only">1 estrella</span></label>
+              <label><input type="radio" name="calificacionEstrellas" value="2"><span aria-hidden="true">★</span><span class="sr-only">2 estrellas</span></label>
+              <label><input type="radio" name="calificacionEstrellas" value="3"><span aria-hidden="true">★</span><span class="sr-only">3 estrellas</span></label>
+              <label><input type="radio" name="calificacionEstrellas" value="4"><span aria-hidden="true">★</span><span class="sr-only">4 estrellas</span></label>
+              <label><input type="radio" name="calificacionEstrellas" value="5"><span aria-hidden="true">★</span><span class="sr-only">5 estrellas</span></label>
+            </div>
+            <button class="button button-accent" type="submit">Enviar</button>
+            <p id="encuesta-mensaje" class="kiosco-mensaje" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+
+        <div id="vista-tablero" class="vista" role="tabpanel" aria-labelledby="tab-tablero" hidden>
+          <div id="tablero-kpis" class="kpis"></div>
+          <div class="tablero-grid">
+            <article class="tablero-card">
+              <h3>Aforo real por sala</h3>
+              <div id="tablero-salas"></div>
+            </article>
+            <article class="tablero-card">
+              <h3>Satisfacción del evento</h3>
+              <div id="tablero-satisfaccion"></div>
+            </article>
+            <article class="tablero-card">
+              <h3>Reporte global del servidor</h3>
+              <div id="tablero-global"></div>
+            </article>
+            <article class="tablero-card tablero-bitacora">
+              <h3>Registros de este dispositivo</h3>
+              <p class="tool-copy">Solo los registros pendientes se pueden editar; al sincronizarse quedan bloqueados.</p>
+              <div id="tablero-bitacora"></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
       <section class="tools" aria-labelledby="tools-title">
-        <p class="eyebrow">SINCRONIZACIÓN Y HARDWARE</p>
-        <h2 id="tools-title">Herramientas del staff</h2>
-        <div class="tools-grid">
-          <article class="tool-card">
-            <h3>Sincronización</h3>
-            <p id="sync-mode" class="tool-copy"></p>
-            <p id="sync-status" class="tool-state" role="status" aria-live="polite">Preparando</p>
-            <div class="tool-actions">
-              <button id="sync-button" class="button button-dark" type="button">Sincronizar ahora</button>
-            </div>
-          </article>
-
-          <article class="tool-card">
-            <h3>Cámara</h3>
-            <p class="tool-copy">Frontal para la credencial digital y trasera para la evidencia de proveedores.</p>
-            <div id="camera-frame" class="camera-frame" hidden>
-              <video id="camera-video" autoplay playsinline muted></video>
-            </div>
-            <img id="camera-result" class="camera-result" alt="Fotografía capturada" hidden>
-            <p id="camera-status" class="tool-state" role="status" aria-live="polite">Cámara apagada</p>
-            <div class="tool-actions">
-              <button id="camera-front" class="button button-dark" type="button">Foto de gafete</button>
-              <button id="camera-back" class="button button-dark" type="button">Evidencia</button>
-              <button id="camera-capture" class="button button-accent" type="button" hidden>Capturar</button>
-              <button id="camera-stop" class="button button-ghost" type="button" hidden>Cerrar cámara</button>
-            </div>
-          </article>
-
-          <article class="tool-card">
-            <h3>Ubicación</h3>
-            <p class="tool-copy">Confirma la zona de descarga del proveedor (radio de 100 m) o pide el andén manualmente.</p>
-            <p id="geo-status" class="tool-state" role="status" aria-live="polite">Sin leer</p>
-            <div class="tool-actions">
-              <button id="geo-button" class="button button-dark" type="button">Comprobar ubicación</button>
-            </div>
-          </article>
+        <p class="eyebrow">SINCRONIZACIÓN</p>
+        <h2 id="tools-title">Envío de registros pendientes</h2>
+        <p id="sync-mode" class="tool-copy"></p>
+        <p id="sync-status" class="tool-state" role="status" aria-live="polite">Preparando</p>
+        <div class="tool-actions">
+          <button id="sync-button" class="button button-dark" type="button">Sincronizar ahora</button>
         </div>
       </section>
 
@@ -130,7 +247,34 @@
       </section>
 
       <p id="app-message" class="app-message" role="status" aria-live="polite"></p>
-      <footer class="footer">EventLogix <span aria-hidden="true">·</span> Arquitectura base offline-first</footer>
+      <footer class="footer">EventLogix <span aria-hidden="true">·</span> Operación offline-first</footer>
     </main>
+
+    <div id="camara-modal" class="modal" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="camara-titulo">
+        <h2 id="camara-titulo">Cámara</h2>
+        <div class="camera-frame">
+          <video id="camera-video" autoplay playsinline muted></video>
+        </div>
+        <p id="camara-estado" class="tool-state" role="status" aria-live="polite"></p>
+        <div class="permiso-actions">
+          <button id="camara-cancelar" class="button button-ghost" type="button">Cancelar</button>
+          <button id="camara-capturar" class="button button-accent" type="button" disabled>Capturar</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="edicion-modal" class="modal" hidden>
+      <form id="edicion-form" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="edicion-titulo" novalidate>
+        <h2 id="edicion-titulo">Editar registro</h2>
+        <p id="edicion-folio" class="field-help"></p>
+        <div id="edicion-campos"></div>
+        <p id="edicion-error" class="tool-state tool-state-error" role="alert"></p>
+        <div class="permiso-actions">
+          <button id="edicion-cancelar" class="button button-ghost" type="button">Cancelar</button>
+          <button class="button button-dark" type="submit">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
   </body>
 </html>

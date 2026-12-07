@@ -5,7 +5,7 @@ const installButton = document.querySelector("#install-button");
 const iosInstructions = document.querySelector("#ios-instructions");
 const installHelp = document.querySelector("#install-help");
 const appMessage = document.querySelector("#app-message");
-const SHELL_CACHE_NAME = "eventlogix-v5-shell";
+const SHELL_CACHE_NAME = "eventlogix-v6-shell";
 const dbStatus = document.querySelector("#db-status");
 const REQUIRED_SHELL_FILES = [
   "./index.html",
@@ -17,6 +17,10 @@ const REQUIRED_SHELL_FILES = [
   "./geo-helper.js",
   "./app.js",
   "./panel-hardware.js",
+  "./reglas-negocio.js",
+  "./credencial.js",
+  "./flujos.js",
+  "./tablero.js",
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
@@ -24,7 +28,9 @@ const REQUIRED_SHELL_FILES = [
 let installPrompt = null;
 
 function showPlatformInstallHelp() {
-  const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+  // Desde iPadOS 13 el iPad se anuncia como "Macintosh"; se distingue por la pantalla táctil.
+  const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent)
+    || (/macintosh/i.test(window.navigator.userAgent) && window.navigator.maxTouchPoints > 1);
   const isStandalone = window.navigator.standalone === true
     || window.matchMedia("(display-mode: standalone)").matches;
 
@@ -89,6 +95,9 @@ showDatabaseStatus();
 if (window.EventLogixSync) {
   window.EventLogixSync.alSincronizar(showDatabaseStatus);
 }
+
+// Los flujos de operación avisan cada vez que encolan o editan un registro.
+document.addEventListener("eventlogix:datos", showDatabaseStatus);
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

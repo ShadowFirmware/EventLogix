@@ -1,0 +1,26 @@
+[
+  {
+    "idProveedor": "PROV-AV",
+    "empresa": "Audiovisual Demo",
+    "contacto": "Responsable de montaje AV",
+    "recursoEntregado": "audiovisual",
+    "cantidadPactada": 12,
+    "horaPactada": "08:00"
+  },
+  {
+    "idProveedor": "PROV-MOB",
+    "empresa": "Mobiliario Demo",
+    "contacto": "Jefe de cuadrilla",
+    "recursoEntregado": "mobiliario",
+    "cantidadPactada": 150,
+    "horaPactada": "07:30"
+  },
+  {
+    "idProveedor": "PROV-CAT",
+    "empresa": "Coffee Break Demo",
+    "contacto": "Coordinación de catering",
+    "recursoEntregado": "catering",
+    "cantidadPactada": 300,
+    "horaPactada": "10:30"
+  }
+]

@@ -1,0 +1,66 @@
+[
+  {
+    "folioBoleto": "EVT-0001",
+    "nombreCompleto": "Ana López Ramírez",
+    "correo": "asistente01@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNDAiIGhlaWdodD0iMjQwIiB2aWV3Qm94PSIwIDAgMjQwIDI0MCI+PHJlY3Qgd2lkdGg9IjI0MCIgaGVpZ2h0PSIyNDAiIGZpbGw9IiMxNjhhNzUiLz48Y2lyY2xlIGN4PSIxMjAiIGN5PSI5NiIgcj0iNDYiIGZpbGw9IiNmZmZmZmYiIG9wYWNpdHk9IjAuOSIvPjxyZWN0IHg9IjQ4IiB5PSIxNTYiIHdpZHRoPSIxNDQiIGhlaWdodD0iODQiIHJ4PSI3MiIgZmlsbD0iI2ZmZmZmZiIgb3BhY2l0eT0iMC45Ii8+PHRleHQgeD0iMTIwIiB5PSIxMDgiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIzNCIgZm9udC13ZWlnaHQ9IjcwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzE2OGE3NSI+QUw8L3RleHQ+PC9zdmc+",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "EVT-0002",
+    "nombreCompleto": "Carlos Méndez Ortiz",
+    "correo": "asistente02@ejemplo.com",
+    "tipoPase": "vip",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNDAiIGhlaWdodD0iMjQwIiB2aWV3Qm94PSIwIDAgMjQwIDI0MCI+PHJlY3Qgd2lkdGg9IjI0MCIgaGVpZ2h0PSIyNDAiIGZpbGw9IiM0MTZhZDMiLz48Y2lyY2xlIGN4PSIxMjAiIGN5PSI5NiIgcj0iNDYiIGZpbGw9IiNmZmZmZmYiIG9wYWNpdHk9IjAuOSIvPjxyZWN0IHg9IjQ4IiB5PSIxNTYiIHdpZHRoPSIxNDQiIGhlaWdodD0iODQiIHJ4PSI3MiIgZmlsbD0iI2ZmZmZmZiIgb3BhY2l0eT0iMC45Ii8+PHRleHQgeD0iMTIwIiB5PSIxMDgiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIzNCIgZm9udC13ZWlnaHQ9IjcwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzQxNmFkMyI+Q008L3RleHQ+PC9zdmc+",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "EVT-0003",
+    "nombreCompleto": "Daniela Torres Ruiz",
+    "correo": "asistente03@ejemplo.com",
+    "tipoPase": "ponente",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNDAiIGhlaWdodD0iMjQwIiB2aWV3Qm94PSIwIDAgMjQwIDI0MCI+PHJlY3Qgd2lkdGg9IjI0MCIgaGVpZ2h0PSIyNDAiIGZpbGw9IiM3MzUwYzkiLz48Y2lyY2xlIGN4PSIxMjAiIGN5PSI5NiIgcj0iNDYiIGZpbGw9IiNmZmZmZmYiIG9wYWNpdHk9IjAuOSIvPjxyZWN0IHg9IjQ4IiB5PSIxNTYiIHdpZHRoPSIxNDQiIGhlaWdodD0iODQiIHJ4PSI3MiIgZmlsbD0iI2ZmZmZmZiIgb3BhY2l0eT0iMC45Ii8+PHRleHQgeD0iMTIwIiB5PSIxMDgiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIzNCIgZm9udC13ZWlnaHQ9IjcwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzczNTBjOSI+RFQ8L3RleHQ+PC9zdmc+",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "EVT-0004",
+    "nombreCompleto": "Eduardo Sánchez Vega",
+    "correo": "asistente04@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": null,
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "EVT-0005",
+    "nombreCompleto": "Fernanda Castillo Mora",
+    "correo": "asistente05@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": null,
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "EVT-0006",
+    "nombreCompleto": "Gabriel Herrera Luna",
+    "correo": "asistente06@ejemplo.com",
+    "tipoPase": "vip",
+    "fotoCredencialBase64": null,
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "EVT-0007",
+    "nombreCompleto": "Helena Rojas Pineda",
+    "correo": "asistente07@ejemplo.com",
+    "tipoPase": "ponente",
+    "fotoCredencialBase64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNDAiIGhlaWdodD0iMjQwIiB2aWV3Qm94PSIwIDAgMjQwIDI0MCI+PHJlY3Qgd2lkdGg9IjI0MCIgaGVpZ2h0PSIyNDAiIGZpbGw9IiNiZDc2MjQiLz48Y2lyY2xlIGN4PSIxMjAiIGN5PSI5NiIgcj0iNDYiIGZpbGw9IiNmZmZmZmYiIG9wYWNpdHk9IjAuOSIvPjxyZWN0IHg9IjQ4IiB5PSIxNTYiIHdpZHRoPSIxNDQiIGhlaWdodD0iODQiIHJ4PSI3MiIgZmlsbD0iI2ZmZmZmZiIgb3BhY2l0eT0iMC45Ii8+PHRleHQgeD0iMTIwIiB5PSIxMDgiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIzNCIgZm9udC13ZWlnaHQ9IjcwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iI2JkNzYyNCI+SFI8L3RleHQ+PC9zdmc+",
+    "yaIngreso": false
+  },
+  {
+    "folioBoleto": "EVT-0008",
+    "nombreCompleto": "Iván Navarro Silva",
+    "correo": "asistente08@ejemplo.com",
+    "tipoPase": "general",
+    "fotoCredencialBase64": null,
+    "yaIngreso": false
+  }
+]

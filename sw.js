@@ -2,7 +2,7 @@
 
 importScripts("./db-helper.js", "./sync-helper.js");
 
-const CACHE_VERSION = "eventlogix-v5";
+const CACHE_VERSION = "eventlogix-v6";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 const REPORTS_CACHE = `${CACHE_VERSION}-reports`;
@@ -18,18 +18,23 @@ const APP_SHELL = [
   "./geo-helper.js",
   "./app.js",
   "./panel-hardware.js",
+  "./reglas-negocio.js",
+  "./credencial.js",
+  "./flujos.js",
+  "./tablero.js",
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ];
 
-// Las rutas aceptan la extensión .json para servir datos estáticos desde GitHub Pages.
-// EventosYSalas (agenda, salas) y ProveedoresLogistica: TTL de 24 h. Asistentes (padrón): TTL de 12 h.
+// API simulada con archivos estáticos (GitHub Pages): ./api/*.json.
+// EventosYSalas (agenda y salas) y ProveedoresLogistica: TTL de 24 h. Asistentes (padrón): TTL de 12 h.
 const TTL_ROUTES = [
-  { pattern: /\/api\/(agenda|rooms|providers)(\.json)?(\/|$)/, ttl: 24 * 60 * 60 * 1000 },
-  { pattern: /\/api\/attendees(\.json)?(\/|$)/, ttl: 12 * 60 * 60 * 1000 }
+  { pattern: /\/api\/(eventos|proveedores)(\.json)?(\/|$)/, ttl: 24 * 60 * 60 * 1000 },
+  { pattern: /\/api\/asistentes(\.json)?(\/|$)/, ttl: 12 * 60 * 60 * 1000 }
 ];
-const REPORT_PATTERN = /\/api\/(reports|metrics)(\.json)?(\/|$)/;
+// Reportes y tablero de aforo: Network First con fallback a caché (FIFO, 30 registros).
+const REPORT_PATTERN = /\/api\/(metricas|reportes)(\.json)?(\/|$)/;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -94,16 +99,17 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // App Shell con Cache First: la navegación se responde con el index.html precacheado.
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match("./index.html"))
-        .then((response) => response || Response.error())
+      caches.match("./index.html", { cacheName: SHELL_CACHE })
+        .then((cachedResponse) => cachedResponse || fetch(request))
     );
     return;
   }
 
   event.respondWith(
-    caches.match(request)
+    caches.match(request, { cacheName: SHELL_CACHE })
       .then((cachedResponse) => cachedResponse || fetch(request))
   );
 });

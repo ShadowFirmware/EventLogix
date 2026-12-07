@@ -64,11 +64,15 @@ EventLogix busca mantener operativos los procesos de un evento cuando la red mó
 
 **Fuera del alcance de este módulo:** decidir cuándo se exige una foto o se bloquea un acceso, armar la credencial y los formularios de acreditación, recepción y encuesta. Esos flujos corresponden al integrante 4 y usan las funciones de este módulo.
 
-### Integrante 4 — Reglas de negocio y métricas
+### Integrante 4 — Lógica de negocio, motor anti-duplicidad y tablero de aforo
 
-- Evitar doble check-in y controlar cupos por sala.
-- Validar recepciones de proveedores.
-- Presentar aforo y satisfacción del evento.
+**Alcance implementado en este repositorio:**
+
+- `reglas-negocio.js`: reglas RN-01 a RN-07 sin interfaz (doble check-in, aforo, alta en sitio, zona de descarga, evidencia obligatoria, encuesta e inmutabilidad) y carga de los catálogos a IndexedDB.
+- `credencial.js`: credencial digital con retrato, folio y código visual Code 39 dibujado en SVG.
+- `flujos.js`: pantallas de **Acceso**, **Proveedores** y **Encuesta** (kiosco) que usan las reglas, la cámara y el GPS.
+- `tablero.js`: tablero de aforo real por sala, satisfacción, reporte global y bitácora de registros con edición de pendientes.
+- `api/*.json`: API REST simulada con los datos de prueba del evento.
 
 ## 4. Módulo del integrante 1
 
@@ -85,8 +89,17 @@ EventLogix busca mantener operativos los procesos de un evento cuando la red mó
 ├── camera-helper.js
 ├── geo-helper.js
 ├── panel-hardware.js
+├── reglas-negocio.js
+├── credencial.js
+├── flujos.js
+├── tablero.js
 ├── sw.js
 ├── manifest.json
+├── api/
+│   ├── eventos.json
+│   ├── asistentes.json
+│   ├── proveedores.json
+│   └── metricas.json
 └── icons/
     ├── icon-192.png
     └── icon-512.png
@@ -96,14 +109,14 @@ EventLogix busca mantener operativos los procesos de un evento cuando la red mó
 
 | Recurso | Estrategia | Vigencia / límite | Uso |
 |---|---|---|---|
-| App Shell (HTML, CSS, JS, manifiesto e iconos) | Precaché y cache-first | Se actualiza al cambiar la versión del caché | Mostrar la interfaz sin conexión |
-| Agenda, salas y proveedores | Cache-first con TTL; si venció, red y se vuelve a guardar | TTL de 24 horas | Validación instantánea en puerta y muelle |
-| Padrón de asistentes | Cache-first con TTL; si venció, red y se vuelve a guardar | TTL de 12 horas | Validación instantánea en puerta |
-| Reportes y métricas | Network-first; fallback a la última respuesta almacenada | Máximo 30 solicitudes, FIFO | Mantener disponibles las consultas recientes |
+| App Shell (HTML, CSS, JS, manifiesto e iconos) | Precaché y cache-first (también la navegación) | Se actualiza al cambiar la versión del caché | Mostrar la interfaz sin conexión |
+| Agenda y salas (`api/eventos.json`) y proveedores (`api/proveedores.json`) | Cache-first con TTL; si venció, red y se vuelve a guardar | TTL de 24 horas | Validación instantánea en puerta y muelle |
+| Padrón de asistentes (`api/asistentes.json`) | Cache-first con TTL; si venció, red y se vuelve a guardar | TTL de 12 horas | Validación instantánea en puerta |
+| Reportes y tablero de aforo (`api/metricas.json`) | Network-first; fallback a la última respuesta almacenada | Máximo 30 solicitudes, FIFO | Mantener disponibles las consultas recientes |
 
 Cada respuesta de datos se guarda con el header `x-sw-timestamp` (momento en que se guardó). Mientras la copia esté dentro de su TTL se responde sin tocar la red; si venció y no hay conexión, el Service Worker responde `503` con un mensaje en JSON.
 
-Las rutas de datos que entiende el Service Worker son `GET` bajo `/api/agenda`, `/api/attendees`, `/api/providers`, `/api/rooms`, `/api/reports` y `/api/metrics`, con o sin extensión `.json` (por ejemplo `./api/attendees.json`, para servir datos estáticos desde GitHub Pages). Las respuestas de datos se guardan en Cache API; la persistencia transaccional en IndexedDB queda a cargo del integrante 2.
+Las rutas de datos que entiende el Service Worker son `GET` bajo `/api/eventos`, `/api/asistentes`, `/api/proveedores`, `/api/metricas` y `/api/reportes`, con o sin extensión `.json`. GitHub Pages solo sirve archivos estáticos, así que la API REST simulada son los archivos de `api/`. Las respuestas se guardan en Cache API y, además, `reglas-negocio.js` copia los catálogos a IndexedDB.
 
 La primera visita debe hacerse con conexión y desde HTTPS o `localhost` para que el navegador instale el Service Worker y guarde los archivos locales. Después, HTML, CSS, JavaScript, manifiesto e iconos se sirven desde caché cuando no hay internet. La interfaz no muestra un aviso de desconexión.
 
@@ -174,7 +187,7 @@ pendiente ──► duplicado_bloqueado   (marcarDuplicadoBloqueado)
 Ejemplo:
 
 ```js
-EventLogixDB.encolarAcceso({ folioBoleto: "EVT-0001", idSala: "SALA-A", metodoValidacion: "padron_local" })
+EventLogixDB.encolarAcceso({ folioBoleto: "EVT-0001", idSala: "SALA-AUD", metodoValidacion: "padron_local" })
   .then((registro) => EventLogixDB.marcarSincronizado(EventLogixDB.STORES.OUTBOX_ACCESOS, registro.folioCheckIn))
   .catch((error) => console.error(error.message));
 ```
@@ -189,7 +202,7 @@ EventLogixDB.encolarAcceso({ folioBoleto: "EVT-0001", idSala: "SALA-A", metodoVa
 
 ## 6. Módulo del integrante 3
 
-Todos los archivos forman parte del App Shell precacheado (caché `eventlogix-v5-shell`). `sync-helper.js` usa `self` como `db-helper.js`, así que el Service Worker carga ambos con `importScripts("./db-helper.js", "./sync-helper.js")`.
+Todos los archivos forman parte del App Shell precacheado (caché `eventlogix-v6-shell`). `sync-helper.js` usa `self` como `db-helper.js`, así que el Service Worker carga ambos con `importScripts("./db-helper.js", "./sync-helper.js")`.
 
 ### Sincronización (`sync-helper.js` → `EventLogixSync`)
 
@@ -252,25 +265,62 @@ El resultado incluye `coordenadasPuerta` (`lat`, `lng`, `precisionMetros`), list
 
 ### Validación del módulo 3
 
-1. Abrir la app desde `localhost` o HTTPS. El panel **Herramientas del staff** indica si se usa Background Sync o el respaldo para Safari/iOS.
-2. En DevTools → Network, activar **Offline** y en la consola encolar un registro: `EventLogixDB.encolarAcceso({ folioBoleto: "EVT-0001", idSala: "SALA-A" }).then(() => EventLogixSync.solicitarSincronizacion())`.
+1. Abrir la app desde `localhost` o HTTPS. La sección **Sincronización** indica si se usa Background Sync o el respaldo para Safari/iOS.
+2. En DevTools → Network, activar **Offline** y en la consola encolar un registro: `EventLogixDB.encolarAcceso({ folioBoleto: "EVT-0001", idSala: "SALA-AUD" }).then(() => EventLogixSync.solicitarSincronizacion())`.
 3. En DevTools → Application → Background services → Background sync, ver el evento `eventlogix-sync-outbox` registrado.
 4. Cerrar la app, desactivar **Offline** y volver a abrirla: el registro aparece como `sincronizado` en IndexedDB y la tarjeta **Persistencia local** muestra 0 pendientes.
-5. **Foto de gafete:** aparece la tarjeta de Pre-Permiso, se enciende la cámara frontal (vista en espejo) y **Capturar** entrega una foto de máximo 600 px. **Evidencia:** cámara trasera, máximo 800 px. Al cambiar de cámara o capturar, el indicador de cámara del sistema se apaga.
-6. **Comprobar ubicación:** tarjeta de Pre-Permiso y luego coordenadas con precisión. En interiores o con el GPS apagado se informa el Plan B.
+5. **Retrato** (Acceso → boleto sin foto o Alta en sitio): aparece la tarjeta de Pre-Permiso, se enciende la cámara frontal (vista en espejo) y **Capturar** entrega una foto de máximo 600 px. **Evidencia** (Proveedores → entrega con incidencia): cámara trasera, máximo 800 px. Al capturar o cancelar, el indicador de cámara del sistema se apaga.
+6. **Ubicación** (Proveedores → Firmar recepción en un muelle exterior): tarjeta de Pre-Permiso y luego distancia al muelle. En muelles interiores o con el GPS apagado se pide el andén (Plan B).
 7. En iPhone (Safari o app instalada): la vista previa no se abre en pantalla completa y, en modo avión, los registros se envían al recuperar la conexión con la app abierta.
 
-## 7. Requisitos funcionales del producto
+## 7. Módulo del integrante 4
 
-Estas reglas describen el sistema completo. No se implementan en los módulos de los integrantes 1 y 2, salvo el bloqueo de edición de registros sincronizados de la regla 7. El integrante 3 aporta las herramientas de cámara, compresión y ubicación de las reglas 3 a 6.
+`reglas-negocio.js` (`EventLogixNegocio`) concentra las decisiones y no toca la interfaz. `flujos.js` y `tablero.js` solo piden datos, llaman a las reglas y muestran el resultado. Toda la asincronía usa `new Promise`, `.then()`, `.catch()` y `Promise.all()`.
 
-1. **Doble check-in:** bloquear un segundo ingreso durante el mismo turno e indicar la hora del ingreso previo.
-2. **Aforo:** no permitir el acceso a una sala o taller que alcanzó su capacidad.
-3. **Credencial en sitio:** permitir registrar asistentes nuevos y generar su credencial con fotografía, previo consentimiento.
-4. **Zona de descarga:** validar la ubicación del proveedor; solicitar andén o puerta física como alternativa cuando el GPS no sea confiable.
-5. **Incidencias de entrega:** exigir evidencia fotográfica antes de completar una recepción incompleta o dañada.
-6. **Fotografías offline:** reducir retratos a un ancho máximo de 600 px y fotografías logísticas a 800 px, en JPEG.
-7. **Encuesta e inmutabilidad:** reiniciar el formulario de encuesta después del envío y bloquear registros una vez sincronizados.
+### Datos del evento (API REST simulada)
+
+| Archivo | Entidad | Contenido de prueba |
+|---|---|---|
+| `api/eventos.json` | `EventosYSalas` | 1 evento, 4 salas (una casi llena: *Taller de UX*, cupo 3; una llena: *Taller de IoT*) y 3 puertas (una interior sin GPS: *Muelle 2 · sótano*) |
+| `api/asistentes.json` | `Asistentes` | 8 asistentes `EVT-0001` a `EVT-0008`; 4 con foto y 4 sin foto en el padrón |
+| `api/proveedores.json` | `ProveedoresLogistica` | 3 proveedores: audiovisual (12), mobiliario (150) y catering (300) |
+| `api/metricas.json` | Reporte global | Métricas del servidor para el tablero (Network First) |
+
+Al abrir la app, `cargarCatalogos()` descarga los tres catálogos con `Promise.all()` (el Service Worker los sirve con Cache First + TTL) y los guarda en IndexedDB. Eventos y proveedores se reemplazan con `replaceCatalog()`. El padrón se **fusiona**: conserva las altas en sitio, las fotos tomadas en puerta y el `yaIngreso` del turno. Sin red se trabaja con lo que ya está en IndexedDB.
+
+> Las coordenadas de las puertas son de ejemplo. Para demostrar una recepción **dentro** de la zona, cambiar `latitudRef`/`longitudRef` de *Muelle 1* por las del salón de la defensa.
+
+### Reglas de negocio
+
+| Regla | Dónde | Cómo se cumple |
+|---|---|---|
+| **RN-01** Doble check-in | `validarCheckIn()` | Consulta en paralelo el padrón (`yaIngreso`) y `outbox_accesos` (índice `folioBoleto`). Si hay un ingreso válido en el turno (mismo día, sin contar intentos bloqueados), rechaza con alerta roja y la hora exacta del ingreso previo. El intento queda en el Outbox como `duplicado_bloqueado`. Al registrar un ingreso se marca `yaIngreso: true`. |
+| **RN-02** Aforo | `estadoSalas()` / `validarCupo()` | `aforoActual` = aforo del catálogo + ingresos del turno en el dispositivo. Si no se cumple `aforoActual < cupoMaximo`, bloquea y ofrece botones con las salas alternas que aún tienen lugar. |
+| **RN-03** Credencial en sitio | `validarAltaSitio()`, `registrarAltaSitio()`, `credencial.js` | Alta en sitio o asistente sin foto: se exige el retrato con la cámara frontal (Pre-Permiso de consentimiento cada vez) antes de registrar. Se genera un folio `SIT-…` y la credencial con foto, folio y Code 39. El alta rechaza correos que ya están en el padrón. |
+| **RN-04** Zona de descarga | `flujos.js` + `EventLogixGeo.validarZonaDescarga()` | Muelle exterior: más de 100 m → la recepción se marca `fueraZonaDescarga: true`. Muelle interior, `TIMEOUT` o sin permiso → Plan B: no se firma sin `andenManual`. |
+| **RN-05** Evidencia en incidencias | `requiereEvidencia()` | Si la condición es `incompleta`/`danada` o `cantidadRecibida < cantidadPactada`, al firmar se abre la cámara trasera y no se encola sin la foto. También se vuelve a exigir al editar una recepción pendiente. |
+| **RN-06** Compresión | `camera-helper.js` | Retrato a 600 px y evidencia a 800 px, en JPEG con calidad 0.7, antes de encolar. |
+| **RN-07** Kiosco e inmutabilidad | `registrarEncuesta()`, `editarRegistro()` | La encuesta se reinicia sola tras cada envío. En el tablero, solo los registros `pendiente` muestran **Editar**; los `sincronizado` aparecen como **Bloqueado** y `editarRegistro()` los rechaza (además del bloqueo de `db-helper.js`). |
+
+### Tablero
+
+- **Indicadores:** aforo total, ingresos del turno y altas en sitio, dobles check-in bloqueados, recepciones con incidencia o fuera de zona, y pendientes contra sincronizados.
+- **Aforo real por sala**, con barras que cambian a ámbar (≥ 80 %) y rojo (llena).
+- **Satisfacción:** promedio y distribución de 1 a 5 estrellas.
+- **Reporte global:** `api/metricas.json` con Network First; sin red se muestra la última copia y su hora.
+- **Registros de este dispositivo:** los últimos 25 de ambos Outbox con su estatus.
+
+### Guion de la demostración (modo avión)
+
+1. Abrir la URL de GitHub Pages con conexión, esperar **Archivos guardados** y los datos del evento, e instalar la PWA.
+2. Activar el modo avión y abrir la PWA instalada.
+3. **Acceso:** validar `EVT-0001` (credencial con foto del padrón). Validarlo otra vez → alerta roja RN-01 con la hora.
+4. **Alta en sitio** → Pre-Permiso → cámara frontal → credencial con folio `SIT-…` (RN-03 y RN-06).
+5. Validar `EVT-0004` y `EVT-0005` en *Taller de UX* (sin foto → retrato). El siguiente boleto en esa sala se bloquea por aforo y se ofrece una sala alterna (RN-02).
+6. **Proveedores:** *Mobiliario Demo*, *Muelle 2 · sótano*, cantidad 120 → Plan B (andén) → cámara trasera obligatoria → **Firmar recepción** (RN-04 y RN-05).
+7. **Encuesta:** calificar y enviar; el formulario se reinicia.
+8. **Tablero:** aforo, satisfacción y registros en **Pendiente**.
+9. Cerrar la PWA, quitar el modo avión y esperar: Background Sync envía ambos Outbox. Al abrir, los registros aparecen **Sincronizado · Bloqueado**. En iPhone se sincroniza al recuperar la red con la app abierta.
 
 ## 8. Requisitos de entrega y evaluación
 
@@ -284,7 +334,7 @@ Estas reglas describen el sistema completo. No se implementan en los módulos de
 1. No abrir `index.html` directamente como archivo (`file://`): los Service Workers no funcionan así.
 2. Desde esta carpeta, iniciar un servidor local con `python -m http.server 8000` y abrir `http://localhost:8000`, o desplegar el sitio mediante HTTPS.
 3. Esperar el estado **Archivos guardados**. La aplicación comprueba que HTML, CSS, JavaScript, manifiesto e iconos estén en Cache Storage.
-4. En DevTools → Application → Cache Storage, confirmar el caché `eventlogix-v5-shell`.
+4. En DevTools → Application → Cache Storage, confirmar el caché `eventlogix-v6-shell`.
 5. Desconectar la red y recargar. La interfaz debe seguir apareciendo sin el aviso de conexión.
 6. Probar la instalación en Android/Chrome y la guía manual en iOS/Safari.
-7. Cuando exista una API, comprobar TTL de los endpoints de datos y el límite FIFO de reportes.
+7. En DevTools → Application → Cache Storage, comprobar `eventlogix-v6-data` (catálogos con header `x-sw-timestamp`) y `eventlogix-v6-reports` (máximo 30 respuestas, FIFO).

@@ -1,0 +1,57 @@
+[
+  {
+    "idEvento": "EVT-2026",
+    "nombreEvento": "Congreso de Innovación Tecnológica 2026",
+    "fecha": "2026-12-10",
+    "sede": "Centro de Convenciones (demo)",
+    "salas": [
+      {
+        "idSala": "SALA-AUD",
+        "nombreSala": "Auditorio principal",
+        "cupoMaximo": 300,
+        "aforoActual": 180
+      },
+      {
+        "idSala": "TALLER-UX",
+        "nombreSala": "Taller de UX",
+        "cupoMaximo": 3,
+        "aforoActual": 1
+      },
+      {
+        "idSala": "TALLER-IOT",
+        "nombreSala": "Taller de IoT",
+        "cupoMaximo": 20,
+        "aforoActual": 20
+      },
+      {
+        "idSala": "SALA-VIP",
+        "nombreSala": "Sala VIP",
+        "cupoMaximo": 40,
+        "aforoActual": 12
+      }
+    ],
+    "puertasAcceso": [
+      {
+        "idPuerta": "PTA-PRINCIPAL",
+        "nombrePuerta": "Puerta principal",
+        "latitudRef": 19.3936,
+        "longitudRef": -99.1745,
+        "esInteriorSinGPS": false
+      },
+      {
+        "idPuerta": "MUELLE-1",
+        "nombrePuerta": "Muelle 1 · patio de maniobras",
+        "latitudRef": 19.3941,
+        "longitudRef": -99.1751,
+        "esInteriorSinGPS": false
+      },
+      {
+        "idPuerta": "MUELLE-2",
+        "nombrePuerta": "Muelle 2 · sótano",
+        "latitudRef": 19.3938,
+        "longitudRef": -99.1748,
+        "esInteriorSinGPS": true
+      }
+    ]
+  }
+]
