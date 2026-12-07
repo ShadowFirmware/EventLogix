@@ -4,7 +4,7 @@
   "short_name": "EventLogix",
   "description": "Acreditación y operación de eventos con soporte offline.",
   "lang": "es",
-  "start_url": "./",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f3f6fb",

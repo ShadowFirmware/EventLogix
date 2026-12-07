@@ -86,7 +86,7 @@ EventLogix busca mantener operativos los procesos de un evento cuando la red mó
 ├── geo-helper.js
 ├── panel-hardware.js
 ├── sw.js
-├── manifest.webmanifest
+├── manifest.json
 └── icons/
     ├── icon-192.png
     └── icon-512.png
@@ -97,18 +97,21 @@ EventLogix busca mantener operativos los procesos de un evento cuando la red mó
 | Recurso | Estrategia | Vigencia / límite | Uso |
 |---|---|---|---|
 | App Shell (HTML, CSS, JS, manifiesto e iconos) | Precaché y cache-first | Se actualiza al cambiar la versión del caché | Mostrar la interfaz sin conexión |
-| Agenda, asistentes y proveedores | Network-first; fallback a caché vigente | TTL de 24 horas | Consultas operativas offline |
-| Salas | Network-first; fallback a caché vigente | TTL de 12 horas | Consulta de salas offline |
+| Agenda, salas y proveedores | Cache-first con TTL; si venció, red y se vuelve a guardar | TTL de 24 horas | Validación instantánea en puerta y muelle |
+| Padrón de asistentes | Cache-first con TTL; si venció, red y se vuelve a guardar | TTL de 12 horas | Validación instantánea en puerta |
 | Reportes y métricas | Network-first; fallback a la última respuesta almacenada | Máximo 30 solicitudes, FIFO | Mantener disponibles las consultas recientes |
 
-Las rutas de datos que entiende el Service Worker son `GET` bajo `/api/agenda`, `/api/attendees`, `/api/providers`, `/api/rooms`, `/api/reports` y `/api/metrics`. La API todavía debe ser conectada por el equipo. Las respuestas de datos se guardan en Cache API; la persistencia transaccional en IndexedDB queda a cargo del integrante 2.
+Cada respuesta de datos se guarda con el header `x-sw-timestamp` (momento en que se guardó). Mientras la copia esté dentro de su TTL se responde sin tocar la red; si venció y no hay conexión, el Service Worker responde `503` con un mensaje en JSON.
+
+Las rutas de datos que entiende el Service Worker son `GET` bajo `/api/agenda`, `/api/attendees`, `/api/providers`, `/api/rooms`, `/api/reports` y `/api/metrics`, con o sin extensión `.json` (por ejemplo `./api/attendees.json`, para servir datos estáticos desde GitHub Pages). Las respuestas de datos se guardan en Cache API; la persistencia transaccional en IndexedDB queda a cargo del integrante 2.
 
 La primera visita debe hacerse con conexión y desde HTTPS o `localhost` para que el navegador instale el Service Worker y guarde los archivos locales. Después, HTML, CSS, JavaScript, manifiesto e iconos se sirven desde caché cuando no hay internet. La interfaz no muestra un aviso de desconexión.
 
 ### Instalación
 
 - Android/Chrome: se muestra el botón **Instalar aplicación** cuando el navegador ofrece `beforeinstallprompt`.
-- iOS/Safari: se indican los pasos manuales **Compartir → Agregar a pantalla de inicio**.
+- iOS/Safari: se indican los pasos manuales **Compartir → Agregar a pantalla de inicio**; `index.html` incluye `<link rel="apple-touch-icon">` para el ícono de inicio.
+- `manifest.json`: `display: "standalone"`, `start_url: "./index.html"`, `scope: "./"` e íconos PNG de 192 × 192 y 512 × 512.
 - La aplicación no solicita permisos de cámara o ubicación al iniciar.
 
 ## 5. Módulo del integrante 2
@@ -186,7 +189,7 @@ EventLogixDB.encolarAcceso({ folioBoleto: "EVT-0001", idSala: "SALA-A", metodoVa
 
 ## 6. Módulo del integrante 3
 
-Todos los archivos forman parte del App Shell precacheado (caché `eventlogix-v4-shell`). `sync-helper.js` usa `self` como `db-helper.js`, así que el Service Worker carga ambos con `importScripts("./db-helper.js", "./sync-helper.js")`.
+Todos los archivos forman parte del App Shell precacheado (caché `eventlogix-v5-shell`). `sync-helper.js` usa `self` como `db-helper.js`, así que el Service Worker carga ambos con `importScripts("./db-helper.js", "./sync-helper.js")`.
 
 ### Sincronización (`sync-helper.js` → `EventLogixSync`)
 
@@ -281,7 +284,7 @@ Estas reglas describen el sistema completo. No se implementan en los módulos de
 1. No abrir `index.html` directamente como archivo (`file://`): los Service Workers no funcionan así.
 2. Desde esta carpeta, iniciar un servidor local con `python -m http.server 8000` y abrir `http://localhost:8000`, o desplegar el sitio mediante HTTPS.
 3. Esperar el estado **Archivos guardados**. La aplicación comprueba que HTML, CSS, JavaScript, manifiesto e iconos estén en Cache Storage.
-4. En DevTools → Application → Cache Storage, confirmar el caché `eventlogix-v4-shell`.
+4. En DevTools → Application → Cache Storage, confirmar el caché `eventlogix-v5-shell`.
 5. Desconectar la red y recargar. La interfaz debe seguir apareciendo sin el aviso de conexión.
 6. Probar la instalación en Android/Chrome y la guía manual en iOS/Safari.
 7. Cuando exista una API, comprobar TTL de los endpoints de datos y el límite FIFO de reportes.

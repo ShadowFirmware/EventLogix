@@ -5,7 +5,7 @@ const installButton = document.querySelector("#install-button");
 const iosInstructions = document.querySelector("#ios-instructions");
 const installHelp = document.querySelector("#install-help");
 const appMessage = document.querySelector("#app-message");
-const SHELL_CACHE_NAME = "eventlogix-v4-shell";
+const SHELL_CACHE_NAME = "eventlogix-v5-shell";
 const dbStatus = document.querySelector("#db-status");
 const REQUIRED_SHELL_FILES = [
   "./index.html",
@@ -17,7 +17,7 @@ const REQUIRED_SHELL_FILES = [
   "./geo-helper.js",
   "./app.js",
   "./panel-hardware.js",
-  "./manifest.webmanifest",
+  "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ];

@@ -2,12 +2,12 @@
 
 importScripts("./db-helper.js", "./sync-helper.js");
 
-const CACHE_VERSION = "eventlogix-v4";
+const CACHE_VERSION = "eventlogix-v5";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 const REPORTS_CACHE = `${CACHE_VERSION}-reports`;
 const REPORT_CACHE_LIMIT = 30;
-const CACHE_TIMESTAMP_HEADER = "X-EventLogix-Cached-At";
+const CACHE_TIMESTAMP_HEADER = "x-sw-timestamp";
 const APP_SHELL = [
   "./index.html",
   "./styles.css",
@@ -18,16 +18,18 @@ const APP_SHELL = [
   "./geo-helper.js",
   "./app.js",
   "./panel-hardware.js",
-  "./manifest.webmanifest",
+  "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ];
 
+// Las rutas aceptan la extensión .json para servir datos estáticos desde GitHub Pages.
+// EventosYSalas (agenda, salas) y ProveedoresLogistica: TTL de 24 h. Asistentes (padrón): TTL de 12 h.
 const TTL_ROUTES = [
-  { pattern: /\/api\/(agenda|attendees|providers)(\/|$)/, ttl: 24 * 60 * 60 * 1000 },
-  { pattern: /\/api\/rooms(\/|$)/, ttl: 12 * 60 * 60 * 1000 }
+  { pattern: /\/api\/(agenda|rooms|providers)(\.json)?(\/|$)/, ttl: 24 * 60 * 60 * 1000 },
+  { pattern: /\/api\/attendees(\.json)?(\/|$)/, ttl: 12 * 60 * 60 * 1000 }
 ];
-const REPORT_PATTERN = /\/api\/(reports|metrics)(\/|$)/;
+const REPORT_PATTERN = /\/api\/(reports|metrics)(\.json)?(\/|$)/;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -83,7 +85,7 @@ self.addEventListener("fetch", (event) => {
 
   const ttlRoute = TTL_ROUTES.find((route) => route.pattern.test(url.pathname));
   if (ttlRoute) {
-    event.respondWith(fetchWithTtlFallback(request, ttlRoute.ttl));
+    event.respondWith(cacheFirstWithTtl(request, ttlRoute.ttl));
     return;
   }
 
@@ -106,41 +108,48 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-function fetchWithTtlFallback(request, ttl) {
-  return fetch(request)
-    .then((response) => {
-      if (!response.ok) {
-        return response;
+/*
+ * Cache First con TTL: si la copia guardada sigue vigente se responde al instante
+ * sin tocar la red (validación inmediata en puerta). Si no existe o ya venció,
+ * se pide a la red y se guarda con su estampa de tiempo (x-sw-timestamp).
+ */
+function cacheFirstWithTtl(request, ttl) {
+  return caches.open(DATA_CACHE)
+    .then((cache) => cache.match(request))
+    .then((cachedResponse) => {
+      if (cachedResponse && isFresh(cachedResponse, ttl)) {
+        return cachedResponse;
       }
 
-      return caches.open(DATA_CACHE)
-        .then((cache) => {
-          const headers = new Headers(response.headers);
-          headers.set(CACHE_TIMESTAMP_HEADER, String(Date.now()));
-          const storedResponse = new Response(response.clone().body, {
-            status: response.status,
-            statusText: response.statusText,
-            headers
-          });
-          return cache.put(request, storedResponse);
-        })
-        .then(() => response);
-    })
-    .catch(() => caches.open(DATA_CACHE)
-      .then((cache) => cache.match(request))
-      .then((cachedResponse) => {
-        if (!cachedResponse) {
-          return unavailableResponse("No hay conexión ni datos guardados para esta consulta.");
-        }
+      return fetchAndStore(request).catch(() => unavailableResponse(cachedResponse
+        ? "La copia guardada venció y no hay conexión para actualizarla."
+        : "No hay conexión ni datos guardados para esta consulta."));
+    });
+}
 
-        const cachedAt = Number(cachedResponse.headers.get(CACHE_TIMESTAMP_HEADER));
-        const age = Number.isFinite(cachedAt) ? Date.now() - cachedAt : Number.POSITIVE_INFINITY;
-        if (age > ttl) {
-          return unavailableResponse("La copia guardada venció y no hay conexión para actualizarla.");
-        }
+function isFresh(response, ttl) {
+  const cachedAt = Number(response.headers.get(CACHE_TIMESTAMP_HEADER));
+  return cachedAt > 0 && Date.now() - cachedAt <= ttl;
+}
 
-        return cachedResponse;
-      }));
+function fetchAndStore(request) {
+  return fetch(request).then((response) => {
+    if (!response.ok) {
+      return response;
+    }
+
+    const headers = new Headers(response.headers);
+    headers.set(CACHE_TIMESTAMP_HEADER, String(Date.now()));
+    const storedResponse = new Response(response.clone().body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers
+    });
+
+    return caches.open(DATA_CACHE)
+      .then((cache) => cache.put(request, storedResponse))
+      .then(() => response);
+  });
 }
 
 function fetchWithReportFallback(request) {

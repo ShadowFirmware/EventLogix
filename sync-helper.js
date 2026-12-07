@@ -21,7 +21,7 @@
    */
   const API = Object.freeze({
     modo: "simulada",
-    ping: "./manifest.webmanifest",
+    ping: "./manifest.json",
     endpoints: Object.freeze({
       outbox_accesos: "./api/accesos",
       outbox_logistica_encuestas: "./api/logistica-encuestas"
