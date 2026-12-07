@@ -105,10 +105,31 @@
   }
 
   /*
+   * Web Locks (disponible en la página y en el Service Worker): evita que la página y el
+   * evento `sync` envíen los mismos registros a la vez.
+   * esperar = true: espera a que se libere. false: resuelve null si ya hay un envío en curso.
+   */
+  function conCandado(trabajo, esperar) {
+    const locks = scope.navigator && scope.navigator.locks;
+    if (!locks || typeof locks.request !== "function") {
+      return trabajo();
+    }
+    if (esperar) {
+      return locks.request(LOCK_NAME, () => trabajo());
+    }
+    return locks.request(LOCK_NAME, { ifAvailable: true }, (lock) => (lock ? trabajo() : null));
+  }
+
+  /*
    * Envía los pendientes de los dos Outbox en paralelo con Promise.all.
    * Siempre resuelve con un resumen; `exito: false` indica que hay que reintentar.
+   * Lo usa el evento `sync` de sw.js: si la página está enviando, espera y luego revisa lo que quede.
    */
   function sincronizarOutbox(origen) {
+    return conCandado(() => enviarPendientes(origen), true);
+  }
+
+  function enviarPendientes(origen) {
     const DB = scope.EventLogixDB;
     if (!DB) {
       return Promise.resolve(crearResultado(origen, 0, [], new Error("db-helper.js no está cargado.")));
@@ -141,6 +162,7 @@
   const oyentes = [];
   let canal = null;
   let enCurso = null;
+  let repetir = false;
   let iniciado = false;
 
   function soportaBackgroundSync() {
@@ -161,21 +183,18 @@
     oyentes.push(oyente);
   }
 
-  // Web Locks evita que dos pestañas envíen los mismos registros a la vez.
-  function conCandado(trabajo) {
-    if (navigator.locks && typeof navigator.locks.request === "function") {
-      return navigator.locks.request(LOCK_NAME, { ifAvailable: true }, (lock) => (lock ? trabajo() : null));
-    }
-    return trabajo();
-  }
-
-  // Resuelve con null si otra pestaña ya está sincronizando.
+  /*
+   * Resuelve con null si otra pestaña o el Service Worker ya están enviando
+   * (su resultado llega por BroadcastChannel o postMessage).
+   * Si se pide otra vez durante un envío, al terminar se repite para incluir lo recién encolado.
+   */
   function sincronizarDesdePagina(origen) {
     if (enCurso) {
+      repetir = true;
       return enCurso;
     }
 
-    enCurso = conCandado(() => sincronizarOutbox(origen))
+    enCurso = conCandado(() => enviarPendientes(origen), false)
       .then((resultado) => {
         if (resultado) {
           notificar(resultado);
@@ -187,28 +206,45 @@
       })
       .finally(() => {
         enCurso = null;
+        if (repetir) {
+          repetir = false;
+          sincronizarDesdePagina(origen);
+        }
       });
 
     return enCurso;
   }
 
+  function registrarBackgroundSync() {
+    return navigator.serviceWorker.ready.then((registration) => registration.sync.register(SYNC_TAG));
+  }
+
   /*
    * Llamar después de encolar un registro (o con el botón "Sincronizar ahora").
-   * Resuelve con { modo: "background-sync" | "pagina" | "esperando-conexion", resultado? }.
+   * - Con red: se envía en ese momento desde la página. Si falla y hay SyncManager,
+   *   se deja registrado el `sync` para que el navegador reintente en segundo plano.
+   * - Sin red y con SyncManager: se registra el `sync` (se enviará aunque se cierre la app).
+   * - Sin red y sin SyncManager (Safari/iOS): espera el evento `online`.
+   * Resuelve con { modo: "pagina" | "background-sync" | "esperando-conexion", resultado?, reintento? }.
    */
   function solicitarSincronizacion() {
-    if (soportaBackgroundSync()) {
-      return navigator.serviceWorker.ready
-        .then((registration) => registration.sync.register(SYNC_TAG))
-        .then(() => ({ modo: "background-sync" }))
-        .catch(() => sincronizarDesdePagina("manual").then((resultado) => ({ modo: "pagina", resultado })));
-    }
-
     if (!navigator.onLine) {
-      return Promise.resolve({ modo: "esperando-conexion" });
+      if (!soportaBackgroundSync()) {
+        return Promise.resolve({ modo: "esperando-conexion" });
+      }
+      return registrarBackgroundSync()
+        .then(() => ({ modo: "background-sync" }))
+        .catch(() => ({ modo: "esperando-conexion" }));
     }
 
-    return sincronizarDesdePagina("manual").then((resultado) => ({ modo: "pagina", resultado }));
+    return sincronizarDesdePagina("manual").then((resultado) => {
+      if (!resultado || resultado.exito || !soportaBackgroundSync()) {
+        return { modo: "pagina", resultado };
+      }
+      return registrarBackgroundSync()
+        .then(() => ({ modo: "pagina", resultado, reintento: "background-sync" }))
+        .catch(() => ({ modo: "pagina", resultado }));
+    });
   }
 
   function iniciar() {

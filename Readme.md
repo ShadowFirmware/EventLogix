@@ -202,27 +202,30 @@ EventLogixDB.encolarAcceso({ folioBoleto: "EVT-0001", idSala: "SALA-AUD", metodo
 
 ## 6. Módulo del integrante 3
 
-Todos los archivos forman parte del App Shell precacheado (caché `eventlogix-v6-shell`). `sync-helper.js` usa `self` como `db-helper.js`, así que el Service Worker carga ambos con `importScripts("./db-helper.js", "./sync-helper.js")`.
+Todos los archivos forman parte del App Shell precacheado (caché `eventlogix-v7-shell`). `sync-helper.js` usa `self` como `db-helper.js`, así que el Service Worker carga ambos con `importScripts("./db-helper.js", "./sync-helper.js")`.
 
 ### Sincronización (`sync-helper.js` → `EventLogixSync`)
 
 ```text
-encolar registro ──► solicitarSincronizacion()
-                       ├─ con SyncManager (Chrome/Android) ─► registration.sync.register("eventlogix-sync-outbox")
-                       │                                        └─► sw.js "sync" ─► sincronizarOutbox() ─► postMessage a las pestañas
-                       └─ sin SyncManager (Safari/iOS) ─────► en línea: sincroniza desde la página
-                                                               sin red: espera window "online"
+encolar registro / "Sincronizar ahora" ──► solicitarSincronizacion()
+   ├─ con red ─────────────────────────► envía desde la página en ese momento
+   │                                      └─ si falla y hay SyncManager ─► registration.sync.register(...) (reintento en segundo plano)
+   ├─ sin red, con SyncManager (Chrome/Android) ─► registration.sync.register("eventlogix-sync-outbox")
+   │                                                └─► al volver la red: sw.js "sync" ─► sincronizarOutbox() ─► postMessage a las pestañas
+   └─ sin red, sin SyncManager (Safari/iOS) ─────► espera window "online" y envía desde la página
 ```
 
 - `sincronizarOutbox()` lee los pendientes de `outbox_accesos` y `outbox_logistica_encuestas` y los envía en paralelo con `Promise.all`. Cada registro resuelve por separado: uno que falla no cancela a los demás.
 - Respuesta 2xx → `marcarSincronizado`; 409 → `marcarDuplicadoBloqueado`; cualquier otra → sigue `pendiente`.
 - Si queda algún pendiente, la promesa de `event.waitUntil` se rechaza y el navegador reintenta el `sync` más tarde. Al abrir la app también se solicita una sincronización.
-- En el respaldo para Safari/iOS, `navigator.locks` evita que dos pestañas envíen lo mismo y `BroadcastChannel` avisa el resultado a las demás.
+- Con red, **Sincronizar ahora** envía al momento y no depende de los reintentos del navegador. Esos reintentos pueden tardar varios minutos si un `sync` anterior falló con la red encendida (por ejemplo, Wi-Fi del recinto saturado).
+- `navigator.locks` (candado `eventlogix-sync`) funciona en la página y en el Service Worker: nunca se envían los mismos registros dos veces a la vez. La página no espera (si ya hay un envío, el resultado le llega por `postMessage` o `BroadcastChannel`); el evento `sync` sí espera y después revisa lo que quede pendiente.
+- Si se encola un registro durante un envío, al terminar se repite el envío para incluirlo.
 - **API:** `EventLogixSync.API.modo` es `"simulada"`, porque GitHub Pages no acepta `POST`: se comprueba la conexión real con una petición sin caché y el registro se da por recibido. Con un backend, cambiar a `"rest"` y ajustar `API.endpoints`.
 
 | Función | Uso |
 |---|---|
-| `solicitarSincronizacion()` | Llamar después de encolar. Resuelve `{ modo: "background-sync" \| "pagina" \| "esperando-conexion" }`. |
+| `solicitarSincronizacion()` | Llamar después de encolar. Resuelve `{ modo: "pagina" \| "background-sync" \| "esperando-conexion", resultado?, reintento? }`. |
 | `alSincronizar(callback)` | Recibe el resumen `{ pendientes, sincronizados, duplicados, fallidos, exito, error }`. |
 | `sincronizarOutbox(origen)` | Envío directo (lo usan `sw.js` y el respaldo). |
 | `soportaBackgroundSync()` / `iniciar()` | Detección de `SyncManager` y registro de los oyentes de la página. |
@@ -313,14 +316,15 @@ Al abrir la app, `cargarCatalogos()` descarga los tres catálogos con `Promise.a
 ### Guion de la demostración (modo avión)
 
 1. Abrir la URL de GitHub Pages con conexión, esperar **Archivos guardados** y los datos del evento, e instalar la PWA.
-2. Activar el modo avión y abrir la PWA instalada.
-3. **Acceso:** validar `EVT-0001` (credencial con foto del padrón). Validarlo otra vez → alerta roja RN-01 con la hora.
-4. **Alta en sitio** → Pre-Permiso → cámara frontal → credencial con folio `SIT-…` (RN-03 y RN-06).
-5. Validar `EVT-0004` y `EVT-0005` en *Taller de UX* (sin foto → retrato). El siguiente boleto en esa sala se bloquea por aforo y se ofrece una sala alterna (RN-02).
-6. **Proveedores:** *Mobiliario Demo*, *Muelle 2 · sótano*, cantidad 120 → Plan B (andén) → cámara trasera obligatoria → **Firmar recepción** (RN-04 y RN-05).
-7. **Encuesta:** calificar y enviar; el formulario se reinicia.
-8. **Tablero:** aforo, satisfacción y registros en **Pendiente**.
-9. Cerrar la PWA, quitar el modo avión y esperar: Background Sync envía ambos Outbox. Al abrir, los registros aparecen **Sincronizado · Bloqueado**. En iPhone se sincroniza al recuperar la red con la app abierta.
+2. **Con conexión**, abrir la PWA instalada y entrar una vez a la pestaña **Tablero**. Así se guarda el *Reporte global* (`api/metricas.json`, Network First), que sin este paso aparece en modo avión como "No hay conexión ni un reporte guardado".
+3. Activar el modo avión y volver a abrir la PWA.
+4. **Acceso:** validar `EVT-0001` (credencial con foto del padrón). Validarlo otra vez → alerta roja RN-01 con la hora.
+5. **Alta en sitio** → Pre-Permiso → cámara frontal → credencial con folio `SIT-…` (RN-03 y RN-06).
+6. Validar `EVT-0004` y `EVT-0005` en *Taller de UX* (sin foto → retrato). El siguiente boleto en esa sala se bloquea por aforo y se ofrece una sala alterna (RN-02).
+7. **Proveedores:** *Mobiliario Demo*, *Muelle 2 · sótano*, cantidad 120 → Plan B (andén) → cámara trasera obligatoria → **Firmar recepción** (RN-04 y RN-05).
+8. **Encuesta:** calificar y enviar; el formulario se reinicia.
+9. **Tablero:** aforo, satisfacción y registros en **Pendiente**.
+10. Cerrar la PWA, quitar el modo avión y esperar: Background Sync envía ambos Outbox. Al abrir, los registros aparecen **Sincronizado · Bloqueado**. En iPhone se sincroniza al recuperar la red con la app abierta.
 
 ## 8. Requisitos de entrega y evaluación
 
@@ -334,7 +338,7 @@ Al abrir la app, `cargarCatalogos()` descarga los tres catálogos con `Promise.a
 1. No abrir `index.html` directamente como archivo (`file://`): los Service Workers no funcionan así.
 2. Desde esta carpeta, iniciar un servidor local con `python -m http.server 8000` y abrir `http://localhost:8000`, o desplegar el sitio mediante HTTPS.
 3. Esperar el estado **Archivos guardados**. La aplicación comprueba que HTML, CSS, JavaScript, manifiesto e iconos estén en Cache Storage.
-4. En DevTools → Application → Cache Storage, confirmar el caché `eventlogix-v6-shell`.
+4. En DevTools → Application → Cache Storage, confirmar el caché `eventlogix-v7-shell`.
 5. Desconectar la red y recargar. La interfaz debe seguir apareciendo sin el aviso de conexión.
 6. Probar la instalación en Android/Chrome y la guía manual en iOS/Safari.
-7. En DevTools → Application → Cache Storage, comprobar `eventlogix-v6-data` (catálogos con header `x-sw-timestamp`) y `eventlogix-v6-reports` (máximo 30 respuestas, FIFO).
+7. En DevTools → Application → Cache Storage, comprobar `eventlogix-v7-data` (catálogos con header `x-sw-timestamp`) y `eventlogix-v7-reports` (máximo 30 respuestas, FIFO).

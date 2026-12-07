@@ -5,7 +5,7 @@ const installButton = document.querySelector("#install-button");
 const iosInstructions = document.querySelector("#ios-instructions");
 const installHelp = document.querySelector("#install-help");
 const appMessage = document.querySelector("#app-message");
-const SHELL_CACHE_NAME = "eventlogix-v6-shell";
+const SHELL_CACHE_NAME = "eventlogix-v7-shell";
 const dbStatus = document.querySelector("#db-status");
 const REQUIRED_SHELL_FILES = [
   "./index.html",

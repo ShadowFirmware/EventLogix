@@ -2,7 +2,7 @@
 
 importScripts("./db-helper.js", "./sync-helper.js");
 
-const CACHE_VERSION = "eventlogix-v6";
+const CACHE_VERSION = "eventlogix-v7";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 const REPORTS_CACHE = `${CACHE_VERSION}-reports`;

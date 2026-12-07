@@ -49,12 +49,14 @@
 
     return Sync.solicitarSincronizacion()
       .then((respuesta) => {
-        if (respuesta.modo === "background-sync" && !navigator.onLine) {
+        if (respuesta.modo === "background-sync") {
           mostrarEstado(syncStatus, "Sin conexión: se enviará al volver la red, aunque cierres la app.");
         } else if (respuesta.modo === "esperando-conexion") {
           mostrarEstado(syncStatus, "Sin conexión: se enviará al volver la red con la app abierta.");
-        } else if (respuesta.modo === "pagina" && !respuesta.resultado) {
-          mostrarEstado(syncStatus, "Otra pestaña está sincronizando.");
+        } else if (!respuesta.resultado) {
+          mostrarEstado(syncStatus, "Ya hay un envío en curso; el resultado aparecerá aquí.");
+        } else if (respuesta.reintento) {
+          syncStatus.textContent += " Se reintentará en segundo plano.";
         }
       })
       .catch((error) => mostrarEstado(syncStatus, `No se pudo sincronizar: ${error.message}`, true))
