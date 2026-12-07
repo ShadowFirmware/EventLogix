@@ -5,13 +5,18 @@ const installButton = document.querySelector("#install-button");
 const iosInstructions = document.querySelector("#ios-instructions");
 const installHelp = document.querySelector("#install-help");
 const appMessage = document.querySelector("#app-message");
-const SHELL_CACHE_NAME = "eventlogix-v3-shell";
+const SHELL_CACHE_NAME = "eventlogix-v4-shell";
 const dbStatus = document.querySelector("#db-status");
 const REQUIRED_SHELL_FILES = [
   "./index.html",
   "./styles.css",
   "./db-helper.js",
+  "./sync-helper.js",
+  "./permisos-helper.js",
+  "./camera-helper.js",
+  "./geo-helper.js",
   "./app.js",
+  "./panel-hardware.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
@@ -80,6 +85,10 @@ function showDatabaseStatus() {
 }
 
 showDatabaseStatus();
+
+if (window.EventLogixSync) {
+  window.EventLogixSync.alSincronizar(showDatabaseStatus);
+}
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

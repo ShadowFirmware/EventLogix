@@ -10,7 +10,12 @@
     <link rel="icon" href="./icons/icon-192.png" type="image/png">
     <link rel="stylesheet" href="./styles.css">
     <script src="./db-helper.js" defer></script>
+    <script src="./sync-helper.js" defer></script>
+    <script src="./permisos-helper.js" defer></script>
+    <script src="./camera-helper.js" defer></script>
+    <script src="./geo-helper.js" defer></script>
     <script src="./app.js" defer></script>
+    <script src="./panel-hardware.js" defer></script>
   </head>
   <body>
     <header class="topbar">
@@ -63,6 +68,46 @@
           </div>
           <span id="db-status" class="card-state">Abriendo</span>
         </article>
+      </section>
+
+      <section class="tools" aria-labelledby="tools-title">
+        <p class="eyebrow">SINCRONIZACIÓN Y HARDWARE</p>
+        <h2 id="tools-title">Herramientas del staff</h2>
+        <div class="tools-grid">
+          <article class="tool-card">
+            <h3>Sincronización</h3>
+            <p id="sync-mode" class="tool-copy"></p>
+            <p id="sync-status" class="tool-state" role="status" aria-live="polite">Preparando</p>
+            <div class="tool-actions">
+              <button id="sync-button" class="button button-dark" type="button">Sincronizar ahora</button>
+            </div>
+          </article>
+
+          <article class="tool-card">
+            <h3>Cámara</h3>
+            <p class="tool-copy">Frontal para la credencial digital y trasera para la evidencia de proveedores.</p>
+            <div id="camera-frame" class="camera-frame" hidden>
+              <video id="camera-video" autoplay playsinline muted></video>
+            </div>
+            <img id="camera-result" class="camera-result" alt="Fotografía capturada" hidden>
+            <p id="camera-status" class="tool-state" role="status" aria-live="polite">Cámara apagada</p>
+            <div class="tool-actions">
+              <button id="camera-front" class="button button-dark" type="button">Foto de gafete</button>
+              <button id="camera-back" class="button button-dark" type="button">Evidencia</button>
+              <button id="camera-capture" class="button button-accent" type="button" hidden>Capturar</button>
+              <button id="camera-stop" class="button button-ghost" type="button" hidden>Cerrar cámara</button>
+            </div>
+          </article>
+
+          <article class="tool-card">
+            <h3>Ubicación</h3>
+            <p class="tool-copy">Confirma la zona de descarga del proveedor (radio de 100 m) o pide el andén manualmente.</p>
+            <p id="geo-status" class="tool-state" role="status" aria-live="polite">Sin leer</p>
+            <div class="tool-actions">
+              <button id="geo-button" class="button button-dark" type="button">Comprobar ubicación</button>
+            </div>
+          </article>
+        </div>
       </section>
 
       <section class="install-card" aria-labelledby="install-title">

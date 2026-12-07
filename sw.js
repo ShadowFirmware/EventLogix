@@ -1,6 +1,8 @@
 "use strict";
 
-const CACHE_VERSION = "eventlogix-v3";
+importScripts("./db-helper.js", "./sync-helper.js");
+
+const CACHE_VERSION = "eventlogix-v4";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 const REPORTS_CACHE = `${CACHE_VERSION}-reports`;
@@ -10,7 +12,12 @@ const APP_SHELL = [
   "./index.html",
   "./styles.css",
   "./db-helper.js",
+  "./sync-helper.js",
+  "./permisos-helper.js",
+  "./camera-helper.js",
+  "./geo-helper.js",
   "./app.js",
+  "./panel-hardware.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
@@ -43,6 +50,28 @@ self.addEventListener("activate", (event) => {
       .then(() => self.clients.claim())
   );
 });
+
+// Background Sync: el navegador lo dispara al recuperar la red, aunque la app esté cerrada.
+// Si la promesa de waitUntil se rechaza, el navegador reintenta más tarde.
+self.addEventListener("sync", (event) => {
+  if (event.tag !== self.EventLogixSync.SYNC_TAG) {
+    return;
+  }
+
+  event.waitUntil(
+    self.EventLogixSync.sincronizarOutbox("background-sync")
+      .then((resultado) => notificarClientes(resultado).then(() => {
+        if (!resultado.exito) {
+          throw new Error(resultado.error || `${resultado.fallidos} registros quedaron pendientes.`);
+        }
+      }))
+  );
+});
+
+function notificarClientes(mensaje) {
+  return self.clients.matchAll({ type: "window", includeUncontrolled: true })
+    .then((clientes) => clientes.forEach((cliente) => cliente.postMessage(mensaje)));
+}
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;

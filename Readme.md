@@ -52,11 +52,17 @@ EventLogix busca mantener operativos los procesos de un evento cuando la red mó
 
 **Fuera del alcance de este módulo:** enviar los registros al servidor, Background Sync, cámara, GPS y la decisión de bloquear un doble check-in o un cupo lleno. El módulo ofrece las consultas que esos componentes necesitan.
 
-### Integrante 3 — Sincronización y hardware
+### Integrante 3 — Sincronización en segundo plano y hardware
 
-- Implementar Background Sync, comunicación entre pestañas y fallback para Safari/iOS.
-- Incorporar flujos de cámara y geolocalización con preaviso de permisos.
-- Liberar siempre la cámara al cambiar de modo o terminar la captura.
+**Alcance implementado en este repositorio:**
+
+- Background Sync (`sync` en `sw.js`) que envía los dos Outbox con `Promise.all`, aunque la app esté cerrada.
+- Aviso a las pestañas abiertas con `postMessage` y respaldo con el evento `online` para Safari/iOS (sin `SyncManager`).
+- Tarjeta de Pre-Permiso reutilizable antes de pedir cámara o ubicación.
+- `camera-helper.js`: cámara frontal (retrato) y trasera (evidencia), liberación con `track.stop()` y compresión JPEG en `<canvas>` (RN-06).
+- `geo-helper.js`: ubicación promisificada con timeout, distancia al muelle y Plan B manual (RN-04).
+
+**Fuera del alcance de este módulo:** decidir cuándo se exige una foto o se bloquea un acceso, armar la credencial y los formularios de acreditación, recepción y encuesta. Esos flujos corresponden al integrante 4 y usan las funciones de este módulo.
 
 ### Integrante 4 — Reglas de negocio y métricas
 
@@ -74,6 +80,11 @@ EventLogix busca mantener operativos los procesos de un evento cuando la red mó
 ├── styles.css
 ├── app.js
 ├── db-helper.js
+├── sync-helper.js
+├── permisos-helper.js
+├── camera-helper.js
+├── geo-helper.js
+├── panel-hardware.js
 ├── sw.js
 ├── manifest.webmanifest
 └── icons/
@@ -173,9 +184,82 @@ EventLogixDB.encolarAcceso({ folioBoleto: "EVT-0001", idSala: "SALA-A", metodoVa
 4. Intentar `EventLogixDB.actualizarRegistroOutbox(...)` sobre ese registro: debe rechazarse.
 5. Desconectar la red y repetir el encolado: los registros deben guardarse igual.
 
-## 6. Requisitos funcionales del producto
+## 6. Módulo del integrante 3
 
-Estas reglas describen el sistema completo. No se implementan en los módulos de los integrantes 1 y 2, salvo el bloqueo de edición de registros sincronizados de la regla 7.
+Todos los archivos forman parte del App Shell precacheado (caché `eventlogix-v4-shell`). `sync-helper.js` usa `self` como `db-helper.js`, así que el Service Worker carga ambos con `importScripts("./db-helper.js", "./sync-helper.js")`.
+
+### Sincronización (`sync-helper.js` → `EventLogixSync`)
+
+```text
+encolar registro ──► solicitarSincronizacion()
+                       ├─ con SyncManager (Chrome/Android) ─► registration.sync.register("eventlogix-sync-outbox")
+                       │                                        └─► sw.js "sync" ─► sincronizarOutbox() ─► postMessage a las pestañas
+                       └─ sin SyncManager (Safari/iOS) ─────► en línea: sincroniza desde la página
+                                                               sin red: espera window "online"
+```
+
+- `sincronizarOutbox()` lee los pendientes de `outbox_accesos` y `outbox_logistica_encuestas` y los envía en paralelo con `Promise.all`. Cada registro resuelve por separado: uno que falla no cancela a los demás.
+- Respuesta 2xx → `marcarSincronizado`; 409 → `marcarDuplicadoBloqueado`; cualquier otra → sigue `pendiente`.
+- Si queda algún pendiente, la promesa de `event.waitUntil` se rechaza y el navegador reintenta el `sync` más tarde. Al abrir la app también se solicita una sincronización.
+- En el respaldo para Safari/iOS, `navigator.locks` evita que dos pestañas envíen lo mismo y `BroadcastChannel` avisa el resultado a las demás.
+- **API:** `EventLogixSync.API.modo` es `"simulada"`, porque GitHub Pages no acepta `POST`: se comprueba la conexión real con una petición sin caché y el registro se da por recibido. Con un backend, cambiar a `"rest"` y ajustar `API.endpoints`.
+
+| Función | Uso |
+|---|---|
+| `solicitarSincronizacion()` | Llamar después de encolar. Resuelve `{ modo: "background-sync" \| "pagina" \| "esperando-conexion" }`. |
+| `alSincronizar(callback)` | Recibe el resumen `{ pendientes, sincronizados, duplicados, fallidos, exito, error }`. |
+| `sincronizarOutbox(origen)` | Envío directo (lo usan `sw.js` y el respaldo). |
+| `soportaBackgroundSync()` / `iniciar()` | Detección de `SyncManager` y registro de los oyentes de la página. |
+
+### Pre-Permiso (`permisos-helper.js` → `EventLogixPermisos`)
+
+La app no pide permisos al iniciar. Antes de `getUserMedia()` o `getCurrentPosition()` se muestra una tarjeta que explica el propósito; si el staff elige **Ahora no**, no se llama a la API del hardware. Para retratos la tarjeta aparece cada vez (cada asistente da su consentimiento); para evidencia y ubicación, una vez por sesión. Si el permiso ya está bloqueado, se indica cómo habilitarlo.
+
+### Cámara (`camera-helper.js` → `EventLogixCamara`)
+
+| Propósito | Cámara | Ancho máximo | Regla |
+|---|---|---|---|
+| `"retrato"` | Frontal (`facingMode: "user"`) | 600 px | RN-03 credencial digital |
+| `"evidencia"` | Trasera (`facingMode: "environment"`) | 800 px | RN-05 incidencias de proveedores |
+
+- `abrir()` llama a `detener()` antes de `getUserMedia()`: los teléfonos no abren dos cámaras a la vez, así que el sensor anterior se libera con `track.stop()`.
+- `capturar()` dibuja el cuadro en un `<canvas>` fuera del DOM, lo exporta como JPEG con calidad 0.7 y apaga la cámara (con `{ mantenerEncendida: true }` permite varias fotos). Devuelve `{ base64, ancho, alto, bytes }`; `base64` es un data URL listo para `fotoGafeteBase64` o `evidenciaFotoBase64`.
+- El `<video>` lleva `autoplay playsinline muted` para que iOS no lo abra en pantalla completa.
+- La cámara también se apaga al ocultar la pestaña o salir de la app (`visibilitychange`, `pagehide`).
+
+```js
+EventLogixCamara.solicitarCamara(video, "evidencia")
+  .then(() => EventLogixCamara.capturar())
+  .then((foto) => console.log(foto.ancho, foto.bytes))
+  .catch((error) => console.error(error.codigo, error.message));
+```
+
+### Ubicación (`geo-helper.js` → `EventLogixGeo`)
+
+`validarZonaDescarga(puerta)` recibe una puerta de `EventosYSalas` y resuelve:
+
+| Situación | `estado` |
+|---|---|
+| `esInteriorSinGPS: true` (no se pide el GPS) | `plan_b_manual` |
+| Distancia ≤ 100 m (Haversine) | `dentro_zona` |
+| Distancia > 100 m | `fuera_zona_descarga` (`fueraZonaDescarga: true`) |
+| `TIMEOUT` (10 s), sin señal, permiso negado o sin consentimiento | `plan_b_manual` con `motivo` |
+
+El resultado incluye `coordenadasPuerta` (`lat`, `lng`, `precisionMetros`), listo para `encolarRegistroLogistica()`. En Plan B, el integrante 4 pide el número de andén y lo guarda en `andenManual`.
+
+### Validación del módulo 3
+
+1. Abrir la app desde `localhost` o HTTPS. El panel **Herramientas del staff** indica si se usa Background Sync o el respaldo para Safari/iOS.
+2. En DevTools → Network, activar **Offline** y en la consola encolar un registro: `EventLogixDB.encolarAcceso({ folioBoleto: "EVT-0001", idSala: "SALA-A" }).then(() => EventLogixSync.solicitarSincronizacion())`.
+3. En DevTools → Application → Background services → Background sync, ver el evento `eventlogix-sync-outbox` registrado.
+4. Cerrar la app, desactivar **Offline** y volver a abrirla: el registro aparece como `sincronizado` en IndexedDB y la tarjeta **Persistencia local** muestra 0 pendientes.
+5. **Foto de gafete:** aparece la tarjeta de Pre-Permiso, se enciende la cámara frontal (vista en espejo) y **Capturar** entrega una foto de máximo 600 px. **Evidencia:** cámara trasera, máximo 800 px. Al cambiar de cámara o capturar, el indicador de cámara del sistema se apaga.
+6. **Comprobar ubicación:** tarjeta de Pre-Permiso y luego coordenadas con precisión. En interiores o con el GPS apagado se informa el Plan B.
+7. En iPhone (Safari o app instalada): la vista previa no se abre en pantalla completa y, en modo avión, los registros se envían al recuperar la conexión con la app abierta.
+
+## 7. Requisitos funcionales del producto
+
+Estas reglas describen el sistema completo. No se implementan en los módulos de los integrantes 1 y 2, salvo el bloqueo de edición de registros sincronizados de la regla 7. El integrante 3 aporta las herramientas de cámara, compresión y ubicación de las reglas 3 a 6.
 
 1. **Doble check-in:** bloquear un segundo ingreso durante el mismo turno e indicar la hora del ingreso previo.
 2. **Aforo:** no permitir el acceso a una sala o taller que alcanzó su capacidad.
@@ -185,19 +269,19 @@ Estas reglas describen el sistema completo. No se implementan en los módulos de
 6. **Fotografías offline:** reducir retratos a un ancho máximo de 600 px y fotografías logísticas a 800 px, en JPEG.
 7. **Encuesta e inmutabilidad:** reiniciar el formulario de encuesta después del envío y bloquear registros una vez sincronizados.
 
-## 7. Requisitos de entrega y evaluación
+## 8. Requisitos de entrega y evaluación
 
 - Repositorio público con código modular y participación visible de los cuatro integrantes.
 - Despliegue funcional en GitHub Pages y uso correcto de rutas relativas.
 - Demostración instalada en un teléfono, operación en modo avión y sincronización al recuperar la conexión.
 - Defensa individual del módulo asignado y de sus decisiones técnicas.
 
-## 8. Validación del módulo 1
+## 9. Validación del módulo 1
 
 1. No abrir `index.html` directamente como archivo (`file://`): los Service Workers no funcionan así.
 2. Desde esta carpeta, iniciar un servidor local con `python -m http.server 8000` y abrir `http://localhost:8000`, o desplegar el sitio mediante HTTPS.
 3. Esperar el estado **Archivos guardados**. La aplicación comprueba que HTML, CSS, JavaScript, manifiesto e iconos estén en Cache Storage.
-4. En DevTools → Application → Cache Storage, confirmar el caché `eventlogix-v3-shell`.
+4. En DevTools → Application → Cache Storage, confirmar el caché `eventlogix-v4-shell`.
 5. Desconectar la red y recargar. La interfaz debe seguir apareciendo sin el aviso de conexión.
 6. Probar la instalación en Android/Chrome y la guía manual en iOS/Safari.
 7. Cuando exista una API, comprobar TTL de los endpoints de datos y el límite FIFO de reportes.
